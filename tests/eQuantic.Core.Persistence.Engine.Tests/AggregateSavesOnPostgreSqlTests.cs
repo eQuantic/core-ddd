@@ -22,6 +22,22 @@ public sealed class Parcel : eQuantic.Core.Domain.Entities.AggregateRoot<Guid>
     public string Customer { get; set; } = "";
     public string Status { get; set; } = "";
     public JsonNode? Details { get; set; }
+    public ParcelStage Stage { get; set; }
+}
+
+/// <summary>A parcel's stage, stored as the labels of a PostgreSQL enum type.</summary>
+[EnumType("parcel_stage")]
+public enum ParcelStage
+{
+    [StoredAs("packed")]
+    Packed,
+
+    [StoredAs("delivered")]
+    Delivered,
+
+    /// <summary>What a label a newer version added reads as.</summary>
+    [UnknownLabel]
+    Unrecognized,
 }
 
 [Entity("parcels")]
@@ -39,6 +55,9 @@ public sealed class ParcelData : IEntity<Guid>
     [StoredAs("details")]
     public JsonNode? Details { get; set; }
 
+    [StoredAs("stage")]
+    public ParcelStage Stage { get; set; }
+
     /// <summary>A column the aggregate does not carry: its mapper leaves it null.</summary>
     [StoredAs("note")]
     public string? Note { get; set; }
@@ -54,12 +73,14 @@ public sealed class ParcelData : IEntity<Guid>
 public sealed class AggregateSavesOnPostgreSqlTests
 {
     private const string Table = """
+        CREATE TYPE parcel_stage AS ENUM ('packed', 'delivered');
         CREATE TABLE parcels (
             id uuid PRIMARY KEY,
             customer text NOT NULL,
             status text NOT NULL,
             details jsonb,
-            note text
+            note text,
+            stage parcel_stage NOT NULL DEFAULT 'packed'
         )
         """;
 
@@ -140,13 +161,13 @@ public sealed class AggregateSavesOnPostgreSqlTests
         toData.Map(Arg.Any<Parcel>()).Returns(call =>
         {
             var parcel = call.Arg<Parcel>();
-            return new ParcelData { Id = parcel.Id, Customer = parcel.Customer, Status = parcel.Status, Details = parcel.Details };
+            return new ParcelData { Id = parcel.Id, Customer = parcel.Customer, Status = parcel.Status, Details = parcel.Details, Stage = parcel.Stage };
         });
         var toDomain = Substitute.For<IMapper<ParcelData, Parcel>>();
         toDomain.Map(Arg.Any<ParcelData>()).Returns(call =>
         {
             var data = call.Arg<ParcelData>();
-            return new Parcel(data.Id) { Customer = data.Customer, Status = data.Status, Details = data.Details };
+            return new Parcel(data.Id) { Customer = data.Customer, Status = data.Status, Details = data.Details, Stage = data.Stage };
         });
         var mappers = Substitute.For<IMapperFactory>();
         mappers.GetMapper<Parcel, ParcelData>().Returns(toData);
@@ -178,6 +199,14 @@ public sealed class AggregateSavesOnPostgreSqlTests
         await using var reader = await command.ExecuteReaderAsync();
         (await reader.ReadAsync()).Should().BeTrue();
         return (reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3));
+    }
+
+    private async Task<string> StageAsync(Guid id)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand($"SELECT stage::text FROM parcels WHERE id = '{id}'", connection);
+        return (string)(await command.ExecuteScalarAsync())!;
     }
 
     private static IAggregateRepository<Parcel, ParcelData, Guid> Parcels(IServiceScope scope) =>
@@ -251,6 +280,31 @@ public sealed class AggregateSavesOnPostgreSqlTests
         await CommitAsync(scope);
 
         JsonNode.Parse((await RowAsync(id)).Details!)!["weight"]!.GetValue<int>().Should().Be(3);
+    }
+
+    [Test]
+    public async Task A_label_a_newer_version_added_is_kept_when_the_aggregate_changes_another_member()
+    {
+        var id = await SeedAsync();
+        // What a newer version's migration and its first write leave for this one, during a rolling update or after a
+        // rollback.
+        await ExecuteAsync("ALTER TYPE parcel_stage ADD VALUE 'returned'");
+        await ExecuteAsync($"UPDATE parcels SET stage = 'returned' WHERE id = '{id}'");
+        using var scope = _provider!.CreateScope();
+
+        var parcel = (await Parcels(scope).GetAsync(id))!;
+        parcel.Stage.Should().Be(ParcelStage.Unrecognized);
+        parcel.Status = "shipped";
+        await Parcels(scope).ModifyAsync(parcel);
+        await CommitAsync(scope);
+
+        (await RowAsync(id)).Status.Should().Be("shipped");
+        (await StageAsync(id)).Should().Be("returned", "the member the aggregate did not change is not written");
+
+        parcel.Stage = ParcelStage.Delivered;
+        await Parcels(scope).ModifyAsync(parcel);
+        await CommitAsync(scope);
+        (await StageAsync(id)).Should().Be("delivered", "a stage this version declares is written as its label");
     }
 
     [Test]
