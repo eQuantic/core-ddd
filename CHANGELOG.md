@@ -1,5 +1,11 @@
 # Changelog
 
+## [7.3.0](https://github.com/eQuantic/core-ddd/compare/v7.2.1...v7.3.0) (2026-12-09)
+
+### Features
+
+* move to eQuantic.Core.Data 7.2 and the Entity Framework family on it ([#15](https://github.com/eQuantic/core-ddd/issues/15)) ([29f83da](https://github.com/eQuantic/core-ddd/commit/29f83da24e8857333a9800a57646143843c130f6)), closes [#14](https://github.com/eQuantic/core-ddd/issues/14)
+
 ## [7.2.1](https://github.com/eQuantic/core-ddd/compare/v7.2.0...v7.2.1) (2026-11-18)
 
 ### Bug Fixes
