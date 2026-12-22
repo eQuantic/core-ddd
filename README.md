@@ -393,11 +393,11 @@ Each provider package is a thin layer over the relational conventions that picks
 | Package | Default casing | Fully-qualified PKs | `CreatedAt` SQL default | Entry point |
 |---|---|---|---|---|
 | `…PostgreSql` | snake_case | on | `NOW() AT TIME ZONE 'UTC'` | `ApplyPostgreSqlDataModelConventions()` |
-| `…MySql` | snake_case | on | `UTC_TIMESTAMP()` | `ApplyMySqlDataModelConventions()` |
+| `…MySql` | snake_case | on | `(UTC_TIMESTAMP())` | `ApplyMySqlDataModelConventions()` |
 | `…SqlServer` | PascalCase | on | `GETUTCDATE()` | `ApplySqlServerDataModelConventions()` |
 | `…MongoDb` | (as configured) | n/a | n/a | `ApplyMongoDbDataModelConventions()` |
 
-Every default is overridable through the options callback (the same fluent options as the relational layer). The **MongoDB** package is document-oriented: instead of table/PK naming it applies **collection** and **element** naming (`UseSnakeCase()` / `UseCamelCase()` / `UsePascalCase()`, `RemoveEntitySuffixFromCollectionName()`), still honouring the audit conventions.
+Every default is overridable through the options callback (the same fluent options as the relational layer). The **MongoDB** package is document-oriented: instead of table/PK naming it applies **collection** and **element** naming (`UseSnakeCase()` / `UseCamelCase()` / `UsePascalCase()`, `RemoveEntitySuffixFromCollectionName()`), except to the key of a document, which is always `_id`, still honouring the audit conventions.
 
 ---
 

@@ -41,7 +41,8 @@ public static class ModelBuilderExtensions
             if (!typeof(IEntityTimeMark).IsAssignableFrom(clrType)) continue;
             
             var createdAtProperty = entityType.FindProperty(nameof(IEntityTimeMark.CreatedAt));
-            createdAtProperty?.SetDefaultValueSql("UTC_TIMESTAMP()");
+            // In parentheses, which MySQL requires of a default that is an expression. MariaDB takes both.
+            createdAtProperty?.SetDefaultValueSql("(UTC_TIMESTAMP())");
         }
 
         return modelBuilder;

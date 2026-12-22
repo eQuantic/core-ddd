@@ -28,7 +28,8 @@ public static class ModelBuilderExtensions
             var clrType = entityType.ClrType;
             
             var entityName = clrType.Name;
-            if (!string.IsNullOrEmpty(options.Suffix) && clrType.Name.EndsWith(options.Suffix))
+            // An owned entity is stored in its owner's document: the name of a collection would make it one of its own.
+            if (!entityType.IsOwned() && !string.IsNullOrEmpty(options.Suffix) && clrType.Name.EndsWith(options.Suffix))
             {
                 entityName = entityName[..^options.Suffix.Length];
                 var tableName = GetCollectionName(entityName, options.NamingCase);
@@ -37,6 +38,13 @@ public static class ModelBuilderExtensions
             
             foreach(var property in entityType.GetProperties())
             {
+                // The provider refuses another name for the key of a document, which is always _id, and any name for the
+                // key that links an owned entity to its owner, which is not stored.
+                if (property.GetElementName() is "_id" or "")
+                {
+                    continue;
+                }
+
                 var elementName = GetElementName(property.Name, options.NamingCase);
                 property.SetElementName(elementName);
             }
