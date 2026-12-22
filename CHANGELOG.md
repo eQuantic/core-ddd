@@ -1,5 +1,11 @@
 # Changelog
 
+## [7.4.0](https://github.com/eQuantic/core-ddd/compare/v7.3.0...v7.4.0) (2026-12-22)
+
+### Features
+
+* move to eQuantic.Core.Data 7.6 and fix the MySQL and MongoDB conventions ([#16](https://github.com/eQuantic/core-ddd/issues/16)) ([2c4d0c7](https://github.com/eQuantic/core-ddd/commit/2c4d0c7d74b485ae5ac9f69907f327d49527c414))
+
 ## [7.3.0](https://github.com/eQuantic/core-ddd/compare/v7.2.1...v7.3.0) (2026-12-09)
 
 ### Features
