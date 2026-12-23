@@ -1,6 +1,7 @@
 using eQuantic.Core.Data.Repository;
 using eQuantic.Core.Data.Repository.Options;
 using eQuantic.Core.Domain.Entities.Requests;
+using eQuantic.Linq.Web;
 
 namespace eQuantic.Core.Application.Querying;
 
@@ -17,17 +18,31 @@ public static class PagedListRequestExtensions
     /// <param name="request">The paged list request.</param>
     /// <returns>The query options the read repositories accept.</returns>
     public static QueryOptions<TEntity> ToQueryOptions<TEntity>(this PagedListRequest<TEntity> request)
+        where TEntity : class =>
+        request.ToQueryOptions(null);
+
+    /// <summary>
+    /// Turns the request's filter, sort and include fields into a native <see cref="QueryOptions{TEntity}" />, with the
+    /// filter and the sort reaching what the given query-string options allow
+    /// (<see cref="QueryStringOptions.AllowMethods" />).
+    /// </summary>
+    /// <typeparam name="TEntity">The queried type (typically the DataModel).</typeparam>
+    /// <param name="request">The paged list request.</param>
+    /// <param name="queryString">Query-string options; defaults apply when <c>null</c>.</param>
+    /// <returns>The query options the read repositories accept.</returns>
+    public static QueryOptions<TEntity> ToQueryOptions<TEntity>(this PagedListRequest<TEntity> request,
+        QueryStringOptions? queryString)
         where TEntity : class
     {
         var options = new QueryOptions<TEntity>();
 
-        var predicate = request.GetFilterPredicate();
+        var predicate = request.GetFilterPredicate(queryString);
         if (predicate is not null)
         {
             options.Where(predicate);
         }
 
-        var sorts = request.GetSorts();
+        var sorts = request.GetSorts(queryString);
         if (sorts.Count > 0)
         {
             options.OrderBy(sorts.ToArray());

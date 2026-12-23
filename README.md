@@ -271,6 +271,13 @@ Conventions for the application (use-case) layer.
   var result = await readRepository.GetPagedAsync(options, page);
   ```
 
+  A query string names public members and calls methods that only compute, such as `name.toLower()`. A name it may not reach throws `ExpressionSerializationException`, which is a bad request. To allow a method of your own, give the same options to the filter and the sort:
+
+  ```csharp
+  var allowed = new QueryStringOptions().AllowMethods(typeof(ProductData), nameof(ProductData.IsLate));
+  QueryOptions<ProductData> options = request.ToQueryOptions(allowed);
+  ```
+
 - **`IApplicationService`** — a marker interface for application services (useful for assembly-scanning registrations).
 
 ---
