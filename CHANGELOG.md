@@ -1,5 +1,11 @@
 # Changelog
 
+## [7.5.0](https://github.com/eQuantic/core-ddd/compare/v7.4.0...v7.5.0) (2026-12-25)
+
+### Features
+
+* move to eQuantic.Core.Data 7.7 and give the sort the options of the query string ([#17](https://github.com/eQuantic/core-ddd/issues/17)) ([db49904](https://github.com/eQuantic/core-ddd/commit/db499045ddc30b751899ad914684982abae57a76))
+
 ## [7.4.0](https://github.com/eQuantic/core-ddd/compare/v7.3.0...v7.4.0) (2026-12-22)
 
 ### Features
