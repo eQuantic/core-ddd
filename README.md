@@ -158,20 +158,29 @@ The heart of the domain layer: the tactical DDD building blocks your model is ma
 ```csharp
 using eQuantic.Core.Domain.Entities;
 
-public sealed class Customer : EntityBase<Guid>;
-
 var id = Guid.NewGuid();
-new Customer { Id = id } == new Customer { Id = id };   // true  — same identity
-new Customer() == new Customer();                       // false — both transient
+Console.WriteLine(new Customer { Id = id } == new Customer { Id = id });   // True  — same identity
+Console.WriteLine(new Customer() == new Customer());                       // False — both transient
+
+public sealed class Customer : EntityBase<Guid>;
 ```
 
 #### Aggregate roots — identity + domain events
 
 `AggregateRoot<TKey>` is the consistency boundary of an aggregate and the source of its domain events. It builds on `eQuantic.Core.DomainEvents.AggregateRoot<TKey>`, so it can `RaiseDomainEvent(...)` and expose the uncommitted ones — and it is **pure domain**: it implements `IDomainEntity<TKey>` and knows nothing about persistence (it is never an `IEntity`/DataModel). `AggregateRoot` (no type argument) is the common `Guid`-keyed case. `Id` has a **protected** setter, so identity is assigned from inside the aggregate.
 
+`eQuantic.Core.DomainEvents` has an `AggregateRoot` of its own, so a file that imports it says which one it means, as the second line does here:
+
 ```csharp
-using eQuantic.Core.Domain.Entities;
 using eQuantic.Core.DomainEvents;
+using AggregateRoot = eQuantic.Core.Domain.Entities.AggregateRoot;
+
+var order = Order.Place(Guid.NewGuid(), "acme");
+
+foreach (var domainEvent in order.GetUncommittedEvents())   // drained into the outbox on commit (see the seam)
+{
+    Console.WriteLine(domainEvent.GetType().Name);          // OrderPlaced
+}
 
 public sealed class OrderPlaced(Guid orderId) : DomainEventBase
 {
@@ -191,9 +200,6 @@ public sealed class Order : AggregateRoot          // Guid key
 
     public static Order Place(Guid id, string customer) => new(id, customer);
 }
-
-var order = Order.Place(Guid.NewGuid(), "acme");
-order.GetUncommittedEvents();   // [ OrderPlaced ]  — drained into the outbox on commit (see the seam)
 ```
 
 #### Value objects — value equality
@@ -202,6 +208,9 @@ order.GetUncommittedEvents();   // [ OrderPlaced ]  — drained into the outbox 
 
 ```csharp
 using eQuantic.Core.Domain.ValueObjects;
+
+Console.WriteLine(new Money(10m, "USD") == new Money(10m, "USD"));   // True  — same value
+Console.WriteLine(new Money(10m, "USD") == new Money(10m, "EUR"));   // False — a component differs
 
 public sealed class Money(decimal amount, string currency) : ValueObject
 {
@@ -214,9 +223,6 @@ public sealed class Money(decimal amount, string currency) : ValueObject
         yield return Currency;
     }
 }
-
-new Money(10m, "USD") == new Money(10m, "USD");   // true  — same value
-new Money(10m, "USD") == new Money(10m, "EUR");   // false — a component differs
 ```
 
 #### Request contracts
@@ -235,7 +241,7 @@ Each has a **referenced** variant (`…<…, TReferenceKey>`) implementing `IRef
 
 #### Query-string filtering & sorting
 
-`PagedListRequest<TEntity>` exposes `FilterBy` and `OrderBy` as typed, bindable collections powered by the [eQuantic.Linq](https://www.nuget.org/packages/eQuantic.Linq) v3 syntax. Clients express filters and ordering in the URL and you get back a compiled predicate and typed sorts:
+`PagedListRequest<TEntity>` exposes `FilterBy` and `OrderBy` as typed, bindable collections powered by the [eQuantic.Linq](https://www.nuget.org/packages/eQuantic.Linq) v3 syntax. Clients express filters and ordering in the URL and you get back a typed predicate and typed sorts:
 
 ```
 GET /v1/products?pageIndex=1&pageSize=20&filterBy=total:gt(100),name:ct(pro)&orderBy=total:desc,name
@@ -245,8 +251,12 @@ GET /v1/products?pageIndex=1&pageSize=20&filterBy=total:gt(100),name:ct(pro)&ord
 - `orderBy=total:desc,name` → order by `total` descending, then `name` ascending
 
 ```csharp
-var predicate = request.GetFilterPredicate();          // Expression<Func<T, bool>>? (null when no filter)
-IReadOnlyList<QuerySort<T>> sorts = request.GetSorts(); // typed sorts (empty when none)
+using System.Linq.Expressions;
+using eQuantic.Linq.Web;   // QuerySort<T>
+
+// request is a PagedListRequest<Product>
+Expression<Func<Product, bool>>? predicate = request.GetFilterPredicate();   // null when no filter
+IReadOnlyList<QuerySort<Product>> sorts = request.GetSorts();                // empty when none
 ```
 
 `FilteringCollection<TEntity>` and `SortingCollection<TEntity>` also expose static `TryParse` (for MVC attribute binding) and `BindAsync` (for direct Minimal-API parameters), so they bind natively either way. `PagedListResult<T>` is the counterpart response — items plus paging metadata (`PageIndex`, `PageSize`, `TotalCount`).
@@ -265,15 +275,22 @@ Conventions for the application (use-case) layer.
 
   ```csharp
   using eQuantic.Core.Application.Querying;
+  using eQuantic.Core.Data.Repository;           // PageRequest, PagedResult<T>
+  using eQuantic.Core.Data.Repository.Options;   // QueryOptions<T>
 
-  QueryOptions<ProductData> options = request.ToQueryOptions();  // filter + sort + includes
   PageRequest page = request.ToPageRequest();                    // pageIndex / pageSize (with defaults)
-  var result = await readRepository.GetPagedAsync(options, page);
+  QueryOptions<ProductData> options = request.ToQueryOptions();  // filter + sort + includes
+  PagedResult<ProductData> result = await readRepository.GetPagedAsync(page, options);
   ```
 
   A query string names public members and calls methods that only compute, such as `name.toLower()`. A name it may not reach throws `ExpressionSerializationException`, which is a bad request. To allow a method of your own, give the same options to the filter and the sort:
 
   ```csharp
+  using eQuantic.Core.Application.Querying;
+  using eQuantic.Core.Data.Repository.Options;
+  using eQuantic.Linq.Web;   // QueryStringOptions
+
+  // filterBy=isLate():eq(true)
   var allowed = new QueryStringOptions().AllowMethods(typeof(ProductData), nameof(ProductData.IsLate));
   QueryOptions<ProductData> options = request.ToQueryOptions(allowed);
   ```
@@ -321,8 +338,11 @@ app.UseExceptionHandler(handler => handler.Run(async context =>
 }));
 ```
 
+Throwing from a use case then reads naturally:
+
 ```csharp
-// Throwing from a use case then reads naturally:
+using eQuantic.Core.Exceptions;
+
 var order = await orders.GetAsync(id) ?? throw new EntityNotFoundException<Guid>(id);
 ```
 
@@ -342,6 +362,7 @@ Call the convention from `OnModelCreating` and, when auditing is enabled, it con
 
 ```csharp
 using eQuantic.Core.Persistence.Extensions;
+using Microsoft.EntityFrameworkCore;
 
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
@@ -362,6 +383,8 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 It also ships **`HasJsonData`**, a helper to seed a table from an embedded JSON resource:
 
 ```csharp
+using eQuantic.Core.Persistence.Extensions;
+
 modelBuilder.Entity<Country>()
     .HasJsonData<Country>("SeedData.countries.json", typeof(MyDbContext).Assembly);
 ```
@@ -376,7 +399,7 @@ Everything in `eQuantic.Core.Persistence.EntityFramework`, **plus relational nam
 using eQuantic.Core.Persistence.Relational.Extensions;
 
 modelBuilder.ApplyRelationalDataModelConventions(o => o
-    .UseSnakeCase()                            // table & column casing
+    .UseSnakeCase()                            // table & key column casing
     .UseFullyQualifiedPrimaryKeys()            // Product.Id → product_id
     .RemoveEntitySuffixFromTableName("Data")   // ProductData → "products"
     .EnableEntityAuditing());
@@ -406,6 +429,23 @@ Each provider package is a thin layer over the relational conventions that picks
 
 Every default is overridable through the options callback (the same fluent options as the relational layer). The **MongoDB** package is document-oriented: instead of table/PK naming it applies **collection** and **element** naming (`UseSnakeCase()` / `UseCamelCase()` / `UsePascalCase()`, `RemoveEntitySuffixFromCollectionName()`), except to the key of a document, which is always `_id`, still honouring the audit conventions.
 
+The conventions name the table and its key. The other columns take their casing from the naming convention of the context, which the PostgreSQL and MySQL packages switch on with one call:
+
+```csharp
+using eQuantic.Core.Persistence.PostgreSql.Extensions;
+using Microsoft.EntityFrameworkCore;
+
+protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+    optionsBuilder.UsePostgreSqlDataModelNamingConvention();
+
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    base.OnModelCreating(modelBuilder);
+    modelBuilder.ApplyPostgreSqlDataModelConventions(o => o.RemoveEntitySuffixFromTableName("Data"));
+    // ProductData → products table: snake_case, product_id PK, created_at default = UTC now.
+}
+```
+
 ---
 
 ## The domain-persistence seam
@@ -425,45 +465,100 @@ Why the outbox? Because it closes the gap between "saved the aggregate" and "pub
 **Register it** — pair `AddDomainPersistence()` with your mappers, the native provider's repositories for your DataModels, and the native outbox:
 
 ```csharp
+using eQuantic.Core.Persistence.Extensions;
+
 services.AddDomainPersistence();   // IAggregateTracker, IAggregateRepository<,,>, IDomainUnitOfWork
 services.AddMappers();             // eQuantic.Mapper — your Order <-> OrderData mappers
-// + the native provider repositories for your DataModels, and IOutboxRepository
+// + the native provider repositories for your DataModels, and IOutboxRepository (see the walkthrough)
 ```
 
-**Define the aggregate (pure domain) and its DataModel (persistence shape):**
+**Define the aggregate (pure domain) and its DataModel (persistence shape)**, with the `OrderPlaced` event from [above](#equanticcoredomain):
 
 ```csharp
-using eQuantic.Core.Domain.Entities;
-using eQuantic.Core.DataModel;            // IEntity<TKey>
+using eQuantic.Core.Data.Modeling;        // [Entity]
+using eQuantic.Core.Data.Repository;      // IEntity<TKey>
+using eQuantic.Core.Domain.Entities;      // AggregateRoot, IEntityTimeMark
 
 public sealed class Order : AggregateRoot            // pure domain — raises OrderPlaced
 {
-    public string Customer { get; private set; } = "";
-    private Order(Guid id, string customer) { Id = id; Customer = customer; RaiseDomainEvent(new OrderPlaced(id)); }
-    public static Order Place(Guid id, string customer) => new(id, customer);
+    private Order(Guid id, string customer, string status) { Id = id; Customer = customer; Status = status; }
+
+    public string Customer { get; }
+    public string Status { get; private set; }
+
+    public static Order Place(Guid id, string customer)
+    {
+        var order = new Order(id, customer, "placed");
+        order.RaiseDomainEvent(new OrderPlaced(id));
+        return order;
+    }
+
+    // What a stored order comes back through: loading one places nothing, so it raises no event.
+    public static Order Restore(Guid id, string customer, string status) => new(id, customer, status);
+
+    public void Ship() => Status = "shipped";
 }
 
-public sealed class OrderData : IEntity<Guid>        // persistence shape — what actually gets stored
+[Entity("orders")]
+public sealed class OrderData : IEntity<Guid>, IEntityTimeMark   // persistence shape — what actually gets stored
 {
     public Guid Id { get; set; }
     public string Customer { get; set; } = "";
+    public string Status { get; set; } = "";
+    public DateTime CreatedAt { get; set; }          // stamped by the engine
+    public string? CreatedById { get; set; }         // stamped with UseApplicationAudit(), below
     public Guid GetKey() => Id;
     public void SetKey(Guid key) => Id = key;
+}
+```
+
+**Map one to the other**, with one class for each direction. `AddMappers()` finds them:
+
+```csharp
+using eQuantic.Mapper;
+
+public sealed class OrderToData : IMapper<Order, OrderData>
+{
+    public OrderData? Map(Order? source) => Map(source, new OrderData());
+
+    public OrderData? Map(Order? source, OrderData? destination)
+    {
+        if (source is null || destination is null) return null;
+        destination.Id = source.Id;
+        destination.Customer = source.Customer;
+        destination.Status = source.Status;
+        return destination;
+    }
+}
+
+public sealed class DataToOrder : IMapper<OrderData, Order>
+{
+    public Order? Map(OrderData? source) =>
+        source is null ? null : Order.Restore(source.Id, source.Customer, source.Status);
+
+    public Order? Map(OrderData? source, Order? destination) => Map(source);
 }
 ```
 
 **Use it in a command handler** — the aggregate never sees the database, and its event is guaranteed to ship:
 
 ```csharp
-public async Task Handle(
-    PlaceOrder command,
+using eQuantic.Core.Persistence;
+using eQuantic.Core.Persistence.Repositories;
+
+public sealed record PlaceOrder(Guid Id, string Customer);
+
+public sealed class PlaceOrderHandler(
     IAggregateRepository<Order, OrderData, Guid> orders,
     IDomainUnitOfWork unitOfWork)
 {
-    var order = Order.Place(command.Id, command.Customer);
+    public async Task Handle(PlaceOrder command)
+    {
+        var order = Order.Place(command.Id, command.Customer);
 
-    await orders.AddAsync(order);      // maps Order → OrderData, tracks the aggregate
-    await unitOfWork.CommitAsync();    // writes OrderData AND stages OrderPlaced in the outbox — atomically
+        await orders.AddAsync(order);      // maps Order → OrderData, tracks the aggregate
+        await unitOfWork.CommitAsync();    // writes OrderData AND stages OrderPlaced in the outbox — atomically
+    }
 }
 ```
 
@@ -481,59 +576,117 @@ Values are compared by content: a `JsonNode` or a byte array changed in place co
 An aggregate the repository did not load or add in its scope, and a native repository without member-scoped writes (the Entity Framework family), still get a whole-row write, which puts back every column as the aggregate maps it. To refuse that instead:
 
 ```csharp
+using eQuantic.Core.Persistence.Extensions;
+
 services.AddDomainPersistence(options => options.RefuseWholeRowWrites = true);   // ModifyAsync throws InvalidOperationException
 ```
 
-**Stamp the auditing user.** The native engine already stamps `CreatedAt`/`UpdatedAt`/`DeletedAt` and honours soft delete by convention; `UseApplicationAudit()` fills in *who* by resolving the current user from `IApplicationContext`:
+**Stamp the auditing user.** The native engine already stamps `CreatedAt`/`UpdatedAt`/`DeletedAt` and honours soft delete by convention; `UseApplicationAudit()` fills in *who* by resolving the current user from `IApplicationContext`. The engine takes its conventions from the container, so register them there, next to your implementation of the context:
 
 ```csharp
-using eQuantic.Core.Persistence.Extensions;
+using eQuantic.Core.Application;
+using eQuantic.Core.Data.PostgreSql.Extensions;
+using eQuantic.Core.Data.Repository;            // DataConventions
+using eQuantic.Core.Persistence.Extensions;     // UseApplicationAudit
 
-services.AddPostgreSqlDatabase(connectionString,
-    model => { /* map your DataModels */ },
-    conventions => conventions.UseApplicationAudit());   // CreatedById / UpdatedById / DeletedById
+services.AddPostgreSqlDatabase(connectionString, model => model.Entity<OrderData>(_ => { }));
+services.AddSingleton(new DataConventions().UseApplicationAudit());   // CreatedById / UpdatedById / DeletedById
+services.AddScoped<IApplicationContext, MyApplicationContext>();
 ```
 
 ---
 
 ## End-to-end walkthrough
 
-A PostgreSQL-backed order API, tying the layers together.
+A PostgreSQL-backed order API, tying the layers together. It runs on the native engine, which targets `net10.0`, and keeps its outbox in the same database with `eQuantic.Core.CQS.Data`:
 
-**1. Domain** — a pure aggregate that raises an event (`eQuantic.Core.Domain`), as shown [above](#the-domain-persistence-seam).
+```bash
+dotnet new web -o Orders && cd Orders
+dotnet add package eQuantic.Core.Exceptions
+dotnet add package eQuantic.Core.Persistence
+dotnet add package eQuantic.Core.Data.PostgreSql
+dotnet add package eQuantic.Core.CQS
+dotnet add package eQuantic.Core.CQS.Data
+```
 
-**2. Persistence** — the `OrderData` DataModel, its EF Core table shaped by conventions (`eQuantic.Core.Persistence.PostgreSql`):
+**1. Domain** — the pure `Order` aggregate that raises `OrderPlaced`, and the `PlaceOrderHandler` that saves it, as shown [above](#the-domain-persistence-seam).
+
+**2. Persistence** — the `OrderData` DataModel and its two mappers, also from above, and a migration that creates its table and the outbox's:
 
 ```csharp
-protected override void OnModelCreating(ModelBuilder modelBuilder)
+using eQuantic.Core.CQS.Data.Outbox;      // OutboxDataEntity
+using eQuantic.Core.Data.Migration;
+
+[Migration("Create the orders", 2026, 3, 1, 9, 0, 0)]
+public sealed class CreateOrders : Migration
 {
-    base.OnModelCreating(modelBuilder);
-    modelBuilder.ApplyPostgreSqlDataModelConventions();
-    // orders table: snake_case, order_id PK, created_at default = UTC now.
+    public override void Up(IMigrationBuilder migration) => migration
+        .For<OrderData>(order => order.EnsureCollection())
+        .For<OutboxDataEntity>(message => message.EnsureCollection());
 }
 ```
 
-**3. Composition root** (`Program.cs`):
+With Entity Framework, [the provider conventions](#provider-packages) shape the table instead.
+
+**3. Composition root** (`Program.cs`), with the connection string in `ConnectionStrings:Orders`:
 
 ```csharp
+using eQuantic.Core.Application.Extensions;
+using eQuantic.Core.CQS.Data.Extensions;
+using eQuantic.Core.CQS.Data.Outbox;
+using eQuantic.Core.CQS.Extensions;
+using eQuantic.Core.Data.Migration;
+using eQuantic.Core.Data.PostgreSql.Extensions;
+using eQuantic.Core.Persistence.Extensions;
+
+var builder = WebApplication.CreateBuilder(args);
+var connectionString = builder.Configuration.GetConnectionString("Orders")!;
+
+builder.Services.AddPostgreSqlDatabase(connectionString, model => model
+    .Entity<OrderData>(_ => { })
+    .Entity<OutboxDataEntity>(_ => { }));
+builder.Services.AddPostgreSqlRepositories();
+builder.Services.AddPostgreSqlMigrations(typeof(CreateOrders).Assembly);
+
 builder.Services.AddDomainPersistence();
 builder.Services.AddMappers();
+builder.Services.AddCQS(options => options.UseCoreDataOutbox());   // IOutboxRepository
 builder.Services.AddDateTimeProviderService();
-// + AddPostgreSqlDatabase(...), the OrderData repository, and the outbox
+builder.Services.AddScoped<PlaceOrderHandler>();
+
+var app = builder.Build();
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider.GetRequiredService<IMigrationRunner>().RunAsync();
+}
 ```
 
-**4. A paged, filterable read endpoint** (`eQuantic.Core.Domain` requests + the `QueryOptions` bridge):
+**4. Domain errors → HTTP** (`eQuantic.Core.Exceptions`) — wire the exception handler shown [above](#equanticcoreexceptions), then `throw new EntityNotFoundException<Guid>(id)` anywhere and the edge turns it into a `404`. For a query string that names what it may not reach, give its `switch` one more arm: `eQuantic.Linq.Expressions.ExpressionSerializationException => (StatusCodes.Status400BadRequest, "Invalid query")`.
+
+**5. The endpoints**, a write through the handler and a paged, filterable read (`eQuantic.Core.Domain` requests + the `QueryOptions` bridge):
 
 ```csharp
-// GET /v1/orders?pageIndex=1&pageSize=20&filterBy=customer:ct(acme)&orderBy=createdAt:desc
-app.MapGet("/v1/orders", async ([AsParameters] PagedListRequest<OrderData> request, IOrderReadRepository reads) =>
-{
-    var page = await reads.GetPagedAsync(request.ToQueryOptions(), request.ToPageRequest());
-    return Results.Ok(new PagedListResult<OrderData>(page));
-});
-```
+using eQuantic.Core.Application.Querying;
+using eQuantic.Core.Data.Repository;
+using eQuantic.Core.Domain.Entities.Requests;
+using eQuantic.Core.Domain.Entities.Results;
 
-**5. Domain errors → HTTP** (`eQuantic.Core.Exceptions`) — wire the exception handler shown [above](#equanticcoreexceptions), then `throw new EntityNotFoundException<Guid>(id)` anywhere and the edge turns it into a `404`.
+app.MapPost("/v1/orders", async (PlaceOrder command, PlaceOrderHandler handler) =>
+{
+    await handler.Handle(command);
+    return Results.Created($"/v1/orders/{command.Id}", command);
+});
+
+// GET /v1/orders?pageIndex=1&pageSize=20&filterBy=customer:ct(acme)&orderBy=createdAt:desc
+app.MapGet("/v1/orders", async ([AsParameters] PagedListRequest<OrderData> request, IAsyncRepository<OrderData, Guid> reads) =>
+{
+    var page = await reads.GetPagedAsync(request.ToPageRequest(), request.ToQueryOptions());
+    return Results.Ok(new PagedListResult<OrderData>(page.Items, page.PageIndex, page.PageSize, page.TotalCount));
+});
+
+app.Run();
+```
 
 ---
 
