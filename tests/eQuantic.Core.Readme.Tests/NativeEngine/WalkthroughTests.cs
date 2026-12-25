@@ -93,16 +93,23 @@ public sealed partial class WalkthroughTests
     public async Task StopAsync()
     {
         _http?.Dispose();
-        if (_app is not null)
+        try
         {
-            _app.Lifetime.StopApplication();
-            await _running!;
-        }
+            if (_app is not null)
+            {
+                _app.Lifetime.StopApplication();
+                await _running!;
+            }
 
-        _running?.Dispose();
-        if (_database is not null)
+            _running?.Dispose();
+        }
+        finally
         {
-            await _database.DisposeAsync();
+            // Even when the program fails while it stops, which stays the error of this teardown.
+            if (_database is not null)
+            {
+                await _database.DisposeAsync();
+            }
         }
     }
 
