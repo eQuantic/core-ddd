@@ -1,5 +1,11 @@
 # Changelog
 
+## [7.5.1](https://github.com/eQuantic/core-ddd/compare/v7.5.0...v7.5.1) (2026-12-25)
+
+### Bug Fixes
+
+* stamp CreatedAt with the right instant whatever the time zone of the PostgreSQL session ([#19](https://github.com/eQuantic/core-ddd/issues/19)) ([620bcf6](https://github.com/eQuantic/core-ddd/commit/620bcf678a390910f19320b822f4e218f65b9b8c))
+
 ## [7.5.0](https://github.com/eQuantic/core-ddd/compare/v7.4.0...v7.5.0) (2026-12-25)
 
 ### Features
