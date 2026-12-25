@@ -71,6 +71,13 @@ public class PagedListRequest<TEntity> : BasicRequest, IGetRequest
     /// </summary>
     public IReadOnlyList<QuerySort<TEntity>> GetSorts() =>
         OrderBy is { Count: > 0 } ? OrderBy : [];
+
+    /// <summary>
+    /// The typed sort expressions, with what the given options allow (empty when none supplied).
+    /// </summary>
+    /// <param name="options">Query-string options, the same ones given to <see cref="GetFilterPredicate" />.</param>
+    public IReadOnlyList<QuerySort<TEntity>> GetSorts(QueryStringOptions? options) =>
+        OrderBy is { Count: > 0 } ? OrderBy.ToSorts(options) : [];
 }
 
 /// <summary>
