@@ -59,6 +59,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eQuantic.Core.Persistence.E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eQuantic.Core.Persistence.Providers.Tests", "tests\eQuantic.Core.Persistence.Providers.Tests\eQuantic.Core.Persistence.Providers.Tests.csproj", "{71F7B37F-5BCE-47E7-970E-01A959192B1C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "eQuantic.Core.Readme.Tests", "tests\eQuantic.Core.Readme.Tests\eQuantic.Core.Readme.Tests.csproj", "{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -273,6 +275,18 @@ Global
 		{71F7B37F-5BCE-47E7-970E-01A959192B1C}.Release|x64.Build.0 = Release|Any CPU
 		{71F7B37F-5BCE-47E7-970E-01A959192B1C}.Release|x86.ActiveCfg = Release|Any CPU
 		{71F7B37F-5BCE-47E7-970E-01A959192B1C}.Release|x86.Build.0 = Release|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Debug|x64.Build.0 = Debug|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Debug|x86.Build.0 = Debug|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Release|x64.ActiveCfg = Release|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Release|x64.Build.0 = Release|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Release|x86.ActiveCfg = Release|Any CPU
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -299,5 +313,6 @@ Global
 		{BEC3CE00-DFB0-4CB6-9AC9-D8936EB3E52B} = {C3BBD073-AE95-4FFA-86F8-971912BFE4E1}
 		{DD62A86B-773F-41FE-B6AB-96FDD67990D2} = {C3BBD073-AE95-4FFA-86F8-971912BFE4E1}
 		{71F7B37F-5BCE-47E7-970E-01A959192B1C} = {C3BBD073-AE95-4FFA-86F8-971912BFE4E1}
+		{BF025FFF-8BFB-4863-BC2D-40A1CA3FB92C} = {C3BBD073-AE95-4FFA-86F8-971912BFE4E1}
 	EndGlobalSection
 EndGlobal

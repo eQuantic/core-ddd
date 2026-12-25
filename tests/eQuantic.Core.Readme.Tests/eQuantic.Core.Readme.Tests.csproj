@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        The C# of README.md, which ships inside every package: each snippet is taken out of the file as it is written
+        and compiled against the projects of this repository, and what the README says it does is run.
+        The native engine the walkthrough uses targets net10.0 alone, so what needs it is compiled and run there only.
+        Without Docker the tests of NativeEngine/ are ignored, unless CORE_DDD_ENGINE_TESTS=required, which CI sets on
+        Linux. Everything else needs no Docker.
+    -->
+    <PropertyGroup>
+        <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="..\..\README.md" LogicalName="README.md" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="coverlet.collector" Version="6.0.4">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="FluentAssertions" Version="7.0.0" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+        <PackageReference Include="Microsoft.Extensions.DependencyModel" Version="10.0.0" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+        <PackageReference Include="NUnit" Version="4.3.2" />
+        <PackageReference Include="NUnit.Analyzers" Version="4.9.1">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+    </ItemGroup>
+
+    <!-- What the walkthrough installs besides the packages of this repository. -->
+    <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' ">
+        <PackageReference Include="eQuantic.Core.CQS" Version="3.1.0" />
+        <PackageReference Include="eQuantic.Core.CQS.Data" Version="3.1.0" />
+        <PackageReference Include="eQuantic.Core.Data.PostgreSql" Version="7.7.0" />
+        <PackageReference Include="Testcontainers.PostgreSql" Version="4.16.0" />
+    </ItemGroup>
+    <ItemGroup Condition=" '$(TargetFramework)' != 'net10.0' ">
+        <Compile Remove="NativeEngine\**" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="FluentAssertions" />
+        <Using Include="NUnit.Framework" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\..\src\eQuantic.Core.Exceptions\eQuantic.Core.Exceptions.csproj" />
+      <ProjectReference Include="..\..\src\eQuantic.Core.Persistence.PostgreSql\eQuantic.Core.Persistence.PostgreSql.csproj" />
+    </ItemGroup>
+
+</Project>
