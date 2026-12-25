@@ -251,6 +251,8 @@ IReadOnlyList<QuerySort<T>> sorts = request.GetSorts(); // typed sorts (empty wh
 
 `FilteringCollection<TEntity>` and `SortingCollection<TEntity>` also expose static `TryParse` (for MVC attribute binding) and `BindAsync` (for direct Minimal-API parameters), so they bind natively either way. `PagedListResult<T>` is the counterpart response — items plus paging metadata (`PageIndex`, `PageSize`, `TotalCount`).
 
+A value that is not valid, such as `filterBy=total:nope(100)`, is refused with `400 Bad Request` whichever way the parameter binds: directly, with `[FromQuery]`, or inside a request with `[AsParameters]`. It is never dropped, so it can't pass for a request with no filter. A direct parameter refuses it by throwing `BadHttpRequestException`, which names the key and the value and which ASP.NET Core answers with a 400. An exception handler of your own sees that exception first, so let it keep its `StatusCode`, as [the handler below](#equanticcoreexceptions) does. A direct parameter whose value is absent or empty binds as an empty collection.
+
 ---
 
 ### eQuantic.Core.Application
@@ -313,6 +315,7 @@ app.UseExceptionHandler(handler => handler.Run(async context =>
         InvalidEntityRequestException       => (StatusCodes.Status422UnprocessableEntity,"Validation failed"),
         ForbiddenAccessException            => (StatusCodes.Status403Forbidden,          "Forbidden"),
         DependencyNotFoundException         => (StatusCodes.Status500InternalServerError,"Dependency not found"),
+        BadHttpRequestException bad         => (bad.StatusCode,                          "Bad request"),
         _                                   => (StatusCodes.Status500InternalServerError,"Unexpected error"),
     };
 
