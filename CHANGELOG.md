@@ -1,5 +1,11 @@
 # Changelog
 
+## [7.5.2](https://github.com/eQuantic/core-ddd/compare/v7.5.1...v7.5.2) (2026-12-25)
+
+### Bug Fixes
+
+* **deps:** move to eQuantic.Core.Data 7.7.2 ([#22](https://github.com/eQuantic/core-ddd/issues/22)) ([42c6dda](https://github.com/eQuantic/core-ddd/commit/42c6dda199a1d1f20bb60b3a05482861f4c68c74))
+
 ## [7.5.1](https://github.com/eQuantic/core-ddd/compare/v7.5.0...v7.5.1) (2026-12-25)
 
 ### Bug Fixes
