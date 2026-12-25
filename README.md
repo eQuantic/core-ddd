@@ -399,7 +399,7 @@ Each provider package is a thin layer over the relational conventions that picks
 
 | Package | Default casing | Fully-qualified PKs | `CreatedAt` SQL default | Entry point |
 |---|---|---|---|---|
-| `…PostgreSql` | snake_case | on | `NOW() AT TIME ZONE 'UTC'` | `ApplyPostgreSqlDataModelConventions()` |
+| `…PostgreSql` | snake_case | on | `NOW()`, or `NOW() AT TIME ZONE 'UTC'` on a `timestamp without time zone` column | `ApplyPostgreSqlDataModelConventions()` |
 | `…MySql` | snake_case | on | `(UTC_TIMESTAMP())` | `ApplyMySqlDataModelConventions()` |
 | `…SqlServer` | PascalCase | on | `GETUTCDATE()` | `ApplySqlServerDataModelConventions()` |
 | `…MongoDb` | (as configured) | n/a | n/a | `ApplyMongoDbDataModelConventions()` |
