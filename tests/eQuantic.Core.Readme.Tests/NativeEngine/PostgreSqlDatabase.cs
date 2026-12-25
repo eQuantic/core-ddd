@@ -13,15 +13,30 @@ public sealed class PostgreSqlDatabase : IAsyncDisposable
     /// <summary>Without Docker the calling tests are ignored, or fail where CORE_DDD_ENGINE_TESTS requires them.</summary>
     public static async Task<PostgreSqlDatabase> StartAsync()
     {
+        PostgreSqlDatabase? database = null;
         try
         {
-            var database = new PostgreSqlDatabase();
+            // Inside the try, since it is the creation that throws when there is no Docker.
+            database = new PostgreSqlDatabase();
             await database._container.StartAsync();
             return database;
         }
         catch (Exception exception)
         {
             var reason = $"PostgreSQL could not start in a container (Docker required): {exception.Message}";
+            if (database is not null)
+            {
+                // It may exist by now, and nobody else holds it.
+                try
+                {
+                    await database.DisposeAsync();
+                }
+                catch (Exception disposal)
+                {
+                    reason += $" Nor could it be removed: {disposal.Message}";
+                }
+            }
+
             if (Environment.GetEnvironmentVariable("CORE_DDD_ENGINE_TESTS") == "required")
             {
                 Assert.Fail(reason);
