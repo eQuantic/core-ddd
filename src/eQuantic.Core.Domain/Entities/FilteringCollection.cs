@@ -42,20 +42,29 @@ public class FilteringCollection<TEntity> : QueryFilterCollection<TEntity>
 
     /// <summary>
     /// Binds every query value of the parameter's key — <c>[FromQuery(Name = "…")]</c> when
-    /// present, otherwise <c>filterBy</c> (used by direct Minimal API parameters).
+    /// present, otherwise <c>filterBy</c> (used by direct Minimal API parameters). An absent or empty
+    /// value asks for nothing; one that is not valid refuses the request.
     /// </summary>
     /// <param name="context">Current HTTP context.</param>
     /// <param name="parameter">Bound parameter info.</param>
+    /// <exception cref="BadHttpRequestException">A value is not valid: the request is answered with a 400.</exception>
     public static ValueTask<FilteringCollection<TEntity>?> BindAsync(HttpContext context, ParameterInfo parameter)
     {
         var key = parameter.GetCustomAttribute<FromQueryAttribute>()?.Name ?? "filterBy";
         var collection = new FilteringCollection<TEntity>();
         foreach (var value in context.Request.Query[key])
         {
-            if (TryParseValue(value, out var model))
+            if (string.IsNullOrWhiteSpace(value))
             {
-                collection.Add(model);
+                continue;
             }
+
+            if (!TryParseValue(value, out var model))
+            {
+                throw InvalidQueryValue.Refuse(key, value);
+            }
+
+            collection.Add(model);
         }
 
         return new ValueTask<FilteringCollection<TEntity>?>(collection);

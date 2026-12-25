@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.5.2](https://github.com/eQuantic/core-ddd/compare/v7.5.1...v7.5.2) (2026-12-25)
+
+### Bug Fixes
+
+* **deps:** move to eQuantic.Core.Data 7.7.2 ([#22](https://github.com/eQuantic/core-ddd/issues/22)) ([42c6dda](https://github.com/eQuantic/core-ddd/commit/42c6dda199a1d1f20bb60b3a05482861f4c68c74))
+
+## [7.5.1](https://github.com/eQuantic/core-ddd/compare/v7.5.0...v7.5.1) (2026-12-25)
+
+### Bug Fixes
+
+* stamp CreatedAt with the right instant whatever the time zone of the PostgreSQL session ([#19](https://github.com/eQuantic/core-ddd/issues/19)) ([620bcf6](https://github.com/eQuantic/core-ddd/commit/620bcf678a390910f19320b822f4e218f65b9b8c))
+
 ## [7.5.0](https://github.com/eQuantic/core-ddd/compare/v7.4.0...v7.5.0) (2026-12-25)
 
 ### Features

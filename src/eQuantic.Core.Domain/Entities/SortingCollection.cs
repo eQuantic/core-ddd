@@ -41,20 +41,29 @@ public class SortingCollection<TEntity> : QuerySortCollection<TEntity>
 
     /// <summary>
     /// Binds every query value of the parameter's key — <c>[FromQuery(Name = "…")]</c> when
-    /// present, otherwise <c>orderBy</c> (used by direct Minimal API parameters).
+    /// present, otherwise <c>orderBy</c> (used by direct Minimal API parameters). An absent or empty
+    /// value asks for nothing; one that is not valid refuses the request.
     /// </summary>
     /// <param name="context">Current HTTP context.</param>
     /// <param name="parameter">Bound parameter info.</param>
+    /// <exception cref="BadHttpRequestException">A value is not valid: the request is answered with a 400.</exception>
     public static ValueTask<SortingCollection<TEntity>?> BindAsync(HttpContext context, ParameterInfo parameter)
     {
         var key = parameter.GetCustomAttribute<FromQueryAttribute>()?.Name ?? "orderBy";
         var collection = new SortingCollection<TEntity>();
         foreach (var value in context.Request.Query[key])
         {
-            if (TryParseValue(value, out var sorts))
+            if (string.IsNullOrWhiteSpace(value))
             {
-                collection.AddRange(sorts);
+                continue;
             }
+
+            if (!TryParseValue(value, out var sorts))
+            {
+                throw InvalidQueryValue.Refuse(key, value);
+            }
+
+            collection.AddRange(sorts);
         }
 
         return new ValueTask<SortingCollection<TEntity>?>(collection);
