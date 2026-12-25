@@ -14,8 +14,9 @@ namespace eQuantic.Core.Persistence.Extensions;
 public static class DataConventionsExtensions
 {
     /// <summary>
-    /// Resolves the auditing user from the ambient <see cref="IApplicationContext" />. Pass it to a provider's
-    /// convention callback, e.g. <c>AddPostgreSqlDatabase(cs, model =&gt; …, c =&gt; c.UseApplicationAudit())</c>.
+    /// Resolves the auditing user from the ambient <see cref="IApplicationContext" />. The engine takes its
+    /// conventions from the container, so register them there, next to the implementation of the context:
+    /// <c>services.AddSingleton(new DataConventions().UseApplicationAudit())</c>.
     /// </summary>
     /// <param name="conventions">The native data conventions.</param>
     /// <returns>The conventions, for chaining.</returns>

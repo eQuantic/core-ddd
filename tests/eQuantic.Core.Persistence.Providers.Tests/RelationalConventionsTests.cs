@@ -5,6 +5,7 @@ using eQuantic.Core.Persistence.PostgreSql.Extensions;
 using eQuantic.Core.Persistence.SqlServer.Extensions;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Testcontainers.MariaDb;
 using Testcontainers.MsSql;
 using Testcontainers.MySql;
@@ -104,6 +105,48 @@ public sealed class PostgreSqlConventionsTests : RelationalConventionsTests<Post
 
     protected override void Apply(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyPostgreSqlDataModelConventions(options => options.RemoveEntitySuffixFromTableName());
+
+    // The time zone of the session is what PostgreSQL reads a timestamp in on its way to a timestamp with time zone.
+    [TestCase(null, "timestamp with time zone")]
+    [TestCase("timestamp with time zone", "timestamp with time zone")]
+    [TestCase("timestamp without time zone", "timestamp without time zone")]
+    public async Task The_server_stamps_its_own_now_whatever_the_time_zone_of_the_session(string? configured, string created)
+    {
+        // A database of its own, which EnsureCreated creates, so that no other test has made the table already.
+        var connection = new NpgsqlConnectionStringBuilder(Container.GetConnectionString())
+        {
+            Database = "zone_" + Guid.NewGuid().ToString("N"),
+            Timezone = "America/Sao_Paulo",
+        };
+        var options = new DbContextOptionsBuilder().EnableServiceProviderCaching(false);
+        Use(options, connection.ConnectionString);
+        await using var context = new ShipmentContext(options.Options, modelBuilder =>
+        {
+            if (configured is not null)
+            {
+                modelBuilder.Entity<ShipmentData>().Property(shipment => shipment.CreatedAt).HasColumnType(configured);
+            }
+
+            Apply(modelBuilder);
+        });
+        await context.Database.EnsureCreatedAsync();
+
+        // now() is the start of the transaction, so the row and the question get the same instant.
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        await context.Database.ExecuteSqlRawAsync(InsertCustomerAlone);
+        var stored = await context.Set<ShipmentData>().AsNoTracking().SingleAsync();
+
+        (await ScalarAsync<string>(context, "SHOW timezone")).Should().Be("America/Sao_Paulo");
+        (await ScalarAsync<string>(context, "SELECT pg_typeof(created_at)::text FROM shipments")).Should().Be(created);
+        stored.CreatedAt.Should().Be(await ScalarAsync<DateTime>(context, "SELECT now()"));
+    }
+
+    private static async Task<T> ScalarAsync<T>(DbContext context, string sql)
+    {
+        await using var command = context.Database.GetDbConnection().CreateCommand();
+        command.CommandText = sql;
+        return (T)(await command.ExecuteScalarAsync())!;
+    }
 }
 
 [TestFixture]
