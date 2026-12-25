@@ -29,6 +29,9 @@ public sealed partial class WalkthroughTests
         eQuantic.Core.Readme.Tests.NativeEngine.WalkthroughTests.Observe(app);
         """;
 
+    /// <summary>Room for a cold start and the migration on a slow runner.</summary>
+    private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(60);
+
     private static readonly Guid Acme = Guid.NewGuid();
     private static readonly Guid AcmeToo = Guid.NewGuid();
     private static readonly Guid Other = Guid.NewGuid();
@@ -37,7 +40,9 @@ public sealed partial class WalkthroughTests
 
     private PostgreSqlDatabase? _database;
     private WebApplication? _app;
+#pragma warning disable NUnit1032 // Nothing to dispose: a task holds no resource here, and one that still runs refuses it.
     private Task? _running;
+#pragma warning restore NUnit1032
     private HttpClient _http = null!;
 
     /// <summary>Called by the program itself, which nothing outside of it can reach.</summary>
@@ -75,8 +80,15 @@ public sealed partial class WalkthroughTests
         ];
         _running = Task.Factory.StartNew(() => program.Invoke(null, [arguments]), TaskCreationOptions.LongRunning);
 
+        var limit = Task.Delay(StartLimit);
+        var first = await Task.WhenAny(_started.Task, _running, limit);
+        if (first == limit)
+        {
+            Assert.Fail($"The walkthrough did not start within {StartLimit.TotalSeconds} seconds: something blocks its Program.cs before it serves.");
+        }
+
         // The program ends before it starts only when it fails, and then says why.
-        await await Task.WhenAny(_started.Task, _running);
+        await first;
         _app = await _started.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         var address = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
@@ -100,8 +112,6 @@ public sealed partial class WalkthroughTests
                 _app.Lifetime.StopApplication();
                 await _running!;
             }
-
-            _running?.Dispose();
         }
         finally
         {
