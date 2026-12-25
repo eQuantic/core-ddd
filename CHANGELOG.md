@@ -1,5 +1,11 @@
 # Changelog
 
+## [7.6.0](https://github.com/eQuantic/core-ddd/compare/v7.5.2...v7.6.0) (2026-12-25)
+
+### Features
+
+* refuse an invalid filterBy or orderBy that a Minimal API binds directly ([#21](https://github.com/eQuantic/core-ddd/issues/21)) ([43017f5](https://github.com/eQuantic/core-ddd/commit/43017f5a4f2f8fb19ac1e2444087545e1bf36254))
+
 ## [7.5.2](https://github.com/eQuantic/core-ddd/compare/v7.5.1...v7.5.2) (2026-12-25)
 
 ### Bug Fixes
