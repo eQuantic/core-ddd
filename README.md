@@ -697,7 +697,18 @@ app.Run();
 
 This repository follows [**Semantic Versioning**](https://semver.org) and publishes to NuGet automatically with [`semantic-release`](https://semantic-release.gitbook.io). You never bump a version by hand — the version is computed from commit messages on every push to `main`.
 
-The packages were extracted from `core-api` at its `v4.0.0` release; the tactical DDD building blocks and the domain-persistence seam then shipped as the breaking **`v5.0.0`**. `v6.0.0` moved to `eQuantic.Core.Data` 7.0, and `v7.0.0` took Entity Framework out of `eQuantic.Core.Persistence` and Lamar out of `eQuantic.Core.Application`.
+The packages were extracted from `core-api` at its `v4.0.0` release; the tactical DDD building blocks and the domain-persistence seam then shipped as the breaking **`v5.0.0`**. `v6.0.0` moved to `eQuantic.Core.Data` 7.0, `v7.0.0` took Entity Framework out of `eQuantic.Core.Persistence` and Lamar out of `eQuantic.Core.Application`, and `v8.0.0` moved to `eQuantic.Core.Data` 7.9, whose native engines answer a filter as C# does.
+
+### Upgrading to 8.0
+
+No type or method of these packages changed. What a request finds did, on the native engines of `eQuantic.Core.Data` 7.9:
+
+- **A negated filter keeps the rows without a value.** On the relational engines and on Cosmos DB, `filterBy=note:nct(x)`, `note:nin(a|b)` and most uses of `not(…)` left out the rows whose `note` is null. They now come back, and `TotalCount` counts them. A client that does not want them adds `note:neq(null)`.
+- **Your own `UpdateManyAsync` and `DeleteManyAsync` by a filter that negates reach those rows too.** Read each one before you upgrade, and add `x.Note != null &&` where it relied on them being skipped.
+- **A filter that computes runs in the database.** The relational engines refused `note.length:gte(6)`, `placedAt.year:eq(2026)` or `weight.hasValue:eq(false)` with a `NotSupportedException`, and now run them.
+- **Some calls of your own to the repositories ask for `AllowClientEvaluation()`**: `AllAsync`, and a sum, minimum, maximum or average of a computation, when the store can't run them. They used to read the whole filtered table without saying so. The release notes of `eQuantic.Core.Data` [7.8.0](https://github.com/eQuantic/core-data/releases/tag/v7.8.0) and [7.9.0](https://github.com/eQuantic/core-data/releases/tag/v7.9.0) list these and the rest.
+
+Over Entity Framework Core repositories, a filter answers as it did.
 
 ### Upgrading to 7.0
 

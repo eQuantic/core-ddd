@@ -37,6 +37,15 @@ public sealed class ShipmentData : IEntity<int>
     [StoredAs("carrier_id")]
     public int CarrierId { get; set; }
 
+    [StoredAs("note")]
+    public string? Note { get; set; }
+
+    [StoredAs("weight")]
+    public int? Weight { get; set; }
+
+    [StoredAs("placed_at")]
+    public DateTime PlacedAt { get; set; }
+
     public CarrierData? Carrier { get; set; }
 
     public List<StopData> Stops { get; set; } = [];
@@ -63,19 +72,24 @@ public sealed class StopData : IEntity<int>, IEntityTimeEnded
 }
 
 /// <summary>
-/// What a client writes in the address (<c>orderBy</c>, <c>includeFields</c>), read by the native engine on PostgreSQL.
+/// What a client writes in the address (<c>filterBy</c>, <c>orderBy</c>, <c>includeFields</c>), read by the native engine
+/// on PostgreSQL.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
 public sealed class PagedRequestsOnPostgreSqlTests
 {
-    // The shipments' own names go the other way from their carriers', and stop 12 is deleted.
+    // The shipments' own names go the other way from their carriers', shipment 3 has no note and no weight, and stop 12
+    // is deleted.
     private const string Rows = """
         CREATE TABLE carriers (id int PRIMARY KEY, name text NOT NULL);
-        CREATE TABLE shipments (id int PRIMARY KEY, name text NOT NULL, carrier_id int NOT NULL REFERENCES carriers);
+        CREATE TABLE shipments (id int PRIMARY KEY, name text NOT NULL, carrier_id int NOT NULL REFERENCES carriers,
+                                note text, weight int, placed_at timestamptz NOT NULL);
         CREATE TABLE stops (id int PRIMARY KEY, shipment_id int NOT NULL REFERENCES shipments, deleted_at timestamptz);
         INSERT INTO carriers VALUES (1, 'alpha'), (2, 'beta'), (3, 'gamma');
-        INSERT INTO shipments VALUES (1, 'x', 3), (2, 'y', 2), (3, 'z', 1);
+        INSERT INTO shipments VALUES (1, 'x', 3, 'fragile box', 5, '2026-03-01T00:00Z'),
+                                     (2, 'y', 2, 'plain', 1, '2025-03-01T00:00Z'),
+                                     (3, 'z', 1, NULL, NULL, '2026-05-01T00:00Z');
         INSERT INTO stops VALUES (11, 1, NULL), (12, 1, now()), (13, 2, NULL);
         """;
 
@@ -134,6 +148,45 @@ public sealed class PagedRequestsOnPostgreSqlTests
         var shipments = scope.ServiceProvider.GetRequiredService<IAsyncRepository<ShipmentData, int>>();
         var page = await shipments.GetPagedAsync(request.ToPageRequest(), request.ToQueryOptions());
         return page.Items.ToList();
+    }
+
+    private async Task<PagedResult<ShipmentData>> FilterAsync(string filterBy)
+    {
+        FilteringCollection<ShipmentData>.TryParse(filterBy, null, out var filter).Should().BeTrue();
+        SortingCollection<ShipmentData>.TryParse("id", null, out var sort).Should().BeTrue();
+        var request = new PagedListRequest<ShipmentData>(1, 10, filter, sort);
+
+        using var scope = _provider!.CreateScope();
+        var shipments = scope.ServiceProvider.GetRequiredService<IAsyncRepository<ShipmentData, int>>();
+        return await shipments.GetPagedAsync(request.ToPageRequest(), request.ToQueryOptions());
+    }
+
+    [TestCase("note:nct(fragile)", new[] { 2, 3 })]
+    [TestCase("note:nin(plain|other)", new[] { 1, 3 })]
+    [TestCase("not(note:sw(fra))", new[] { 2, 3 })]
+    [TestCase("not(and(weight:gt(3),carrierId:gt(0)))", new[] { 2, 3 })]
+    [TestCase("not(or(weight:gt(3),note:eq(plain)))", new[] { 3 })]
+    // The client that does not want those rows says so.
+    [TestCase("note:nct(fragile),note:neq(null)", new[] { 2 })]
+    public async Task A_negated_filter_keeps_the_rows_without_a_value(string filterBy, int[] expected)
+    {
+        var page = await FilterAsync(filterBy);
+
+        page.Items.Select(shipment => shipment.Id).Should().Equal(expected);
+        page.TotalCount.Should().Be(expected.Length);
+    }
+
+    // ToQueryOptions never allows client evaluation, so a filter the database could not run is refused, not read whole.
+    [TestCase("note.length:gte(6)", new[] { 1 })]
+    [TestCase("note.substring(0,3):eq(fra)", new[] { 1 })]
+    [TestCase("placedAt.year:eq(2026)", new[] { 1, 3 })]
+    [TestCase("weight.hasValue:eq(false)", new[] { 3 })]
+    public async Task A_filter_that_computes_runs_in_the_database(string filterBy, int[] expected)
+    {
+        var page = await FilterAsync(filterBy);
+
+        page.Items.Select(shipment => shipment.Id).Should().Equal(expected);
+        page.TotalCount.Should().Be(expected.Length);
     }
 
     [TestCase("carrier.name", new[] { 3, 2, 1 })]
