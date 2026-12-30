@@ -1,5 +1,15 @@
 # Changelog
 
+## [8.0.0](https://github.com/eQuantic/core-ddd/compare/v7.6.0...v8.0.0) (2026-12-30)
+
+### ⚠ BREAKING CHANGES
+
+* on the native engines, a filter that negates (nct, nin, not) also returns the rows whose member is null, and an update or a delete by one reaches them. Add note:neq(null) to the filter where they are not wanted. AllAsync and an aggregate that the store cannot compute throw until AllowClientEvaluation() is added.
+
+### Features
+
+* move to eQuantic.Core.Data 7.9.0 ([#23](https://github.com/eQuantic/core-ddd/issues/23)) ([af95420](https://github.com/eQuantic/core-ddd/commit/af95420c6b0e827188bf513eda94b621bbf656c2))
+
 ## [7.6.0](https://github.com/eQuantic/core-ddd/compare/v7.5.2...v7.6.0) (2026-12-25)
 
 ### Features
